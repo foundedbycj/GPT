@@ -62,5 +62,16 @@ class MultiHeadAttn(nn.Module):
         super().__init__()
 
         self.dim_head = dim_model//num_head
-        
+
+        self.layers = nn.ModuleList(
+            [SelfAttn(self.dim_head,dim_model,dropout)
+            for _ in num_head]
+
+        )
+
+
+    def forward(self,x):
+
+        for layer in self.layers:
+            output = layer(x)
 
