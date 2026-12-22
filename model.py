@@ -43,13 +43,13 @@ class SelfAttn(nn.Module):
 
 class Dense(nn.Module):
 
-    def __init__(self,dim_model):
+    def __init__(self,dim_model,dff):
         super().__init__()
 
         self.layer = nn.Sequential(
-            nn.Linear(dim_model,dim_model),
+            nn.Linear(dim_model,dff),
             nn.ReLU(),
-            nn.Linear(dim_model,dim_model)
+            nn.Linear(dff,dim_model)
         )
 
     def forward (self,x):
@@ -65,13 +65,43 @@ class MultiHeadAttn(nn.Module):
 
         self.layers = nn.ModuleList(
             [SelfAttn(self.dim_head,dim_model,dropout)
-            for _ in num_head]
+            for _ in range(num_head)]
 
         )
+
+        self.wO = nn.Linear(dim_model,dim_model)
 
 
     def forward(self,x):
 
+        output = []
         for layer in self.layers:
-            output = layer(x)
+            score = layer(x)
+            output.append(score)
+
+        output = torch.cat(tensors=output,dim=-1)
+        return self.wO(output)
+
+
+class EncoderBlock(nn.Module):
+    def __init__(self,dim_model,d_ff,num_head,dropout=0.1,padding_mask=None,causal_mask=None):
+        super().__init__()
+
+        self.attn = MultiHeadAttn(dim_model,num_head,dropout,padding_mask,causal_mask)
+        self.linear = Dense(dim_model,d_ff)
+        self.norm1 = nn.LayerNorm(dim_model)
+        self.norm2 = nn.LayerNorm(dim_model)
+
+    def forward(self,x):
+        x = self.attn(x)+x
+        x = self.norm1(x)
+        x = self.linear(x)+x
+        x = self.norm2(x)
+
+        return x
+
+
+class Encoder(nn.Module)
+
+
 
