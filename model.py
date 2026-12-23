@@ -1,3 +1,5 @@
+from torch import dropout
+from numpy import diag
 import torch
 import torch.nn as nn
 import pandas as pd
@@ -6,12 +8,11 @@ from torch.nn.utils.rnn import pad_sequence
 
 class SelfAttn(nn.Module):
     
-    def __init__(self,dim_model,out_dim,dropout=0.1,padding_mask=None,causal_mask=None):
+    def __init__(self,dim_model,out_dim,dropout=0.1):
 
         super().__init__()
 
-        self.padding_mask = padding_mask
-        self.causal_mask  = causal_mask
+        
 
         self.wQ = nn.Linear(dim_model,dim_model)
         self.wK = nn.Linear(dim_model,dim_model)
@@ -20,7 +21,7 @@ class SelfAttn(nn.Module):
         self.wO = nn.Linear(dim_model,dim_model)
         self.dropout = nn.Dropout(dropout)
 
-    def forward(self,x):
+    def forward(self,x,padding_mask=None,causal_mask=None):
 
         Q = self.wQ(x)
         K = self.wK(x)
@@ -32,9 +33,16 @@ class SelfAttn(nn.Module):
         if self.valid_mask is not None:
             
             score = score.masked_fill(
-                ~self.valid_mask.unsqueeze(1),
+                ~padding_mask.unsqueeze(1),
                 torch.float('-inf')
             
+            )
+
+        if self.causal_mask is not None:
+
+            score = score.masked_fill(
+                causal_mask,
+                torch.float('-inf')
             )
 
         output = torch.softmax(score,dim=-1)@V
@@ -58,7 +66,7 @@ class Dense(nn.Module):
 
 
 class MultiHeadAttn(nn.Module):
-    def __init__(self,dim_model,num_head,dropout=0.1,padding_mask=None,causal_mask=None):
+    def __init__(self,dim_model,num_head,dropout=0.1):
         super().__init__()
 
         self.dim_head = dim_model//num_head
@@ -70,9 +78,10 @@ class MultiHeadAttn(nn.Module):
         )
 
         self.wO = nn.Linear(dim_model,dim_model)
+        self.dropout = nn.Dropout(p=dropout)
 
 
-    def forward(self,x):
+    def forward(self,x,valid_mask,causal_mask=None):
 
         output = []
         for layer in self.layers:
@@ -80,20 +89,26 @@ class MultiHeadAttn(nn.Module):
             output.append(score)
 
         output = torch.cat(tensors=output,dim=-1)
-        return self.wO(output)
+        return self.dropout(self.wO(output))
 
 
-class EncoderBlock(nn.Module):
-    def __init__(self,dim_model,d_ff,num_head,dropout=0.1,padding_mask=None,causal_mask=None):
+
+
+class DecoderBlock(nn.Module):
+    def __init__(self,dim_model,d_ff,num_head,dropout=0.1):
         super().__init__()
+        causal_mask = torch.triu(torch.ones())
 
-        self.attn = MultiHeadAttn(dim_model,num_head,dropout,padding_mask,causal_mask)
+        self.attn = MultiHeadAttn(dim_model,num_head,dropout)
         self.linear = Dense(dim_model,d_ff)
         self.norm1 = nn.LayerNorm(dim_model)
         self.norm2 = nn.LayerNorm(dim_model)
 
-    def forward(self,x):
-        x = self.attn(x)+x
+    def forward(self,x,valid_mask):
+
+        seq_len = x.shape[1]
+        causal_mask = torch.triu(torch.ones(seq_len,seq_len),diagonal=1).bool()
+        x = self.attn(x,valid_mask,causal_mask)+x
         x = self.norm1(x)
         x = self.linear(x)+x
         x = self.norm2(x)
@@ -101,7 +116,9 @@ class EncoderBlock(nn.Module):
         return x
 
 
-class Encoder(nn.Module)
+class Encoder(nn.Module):
+
+    def __init__(self,dim_model,d_ff,num_head,num_layer,)
 
 
 
