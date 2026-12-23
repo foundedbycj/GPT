@@ -116,9 +116,29 @@ class DecoderBlock(nn.Module):
         return x
 
 
-class Encoder(nn.Module):
+class Decoder(nn.Module):
 
-    def __init__(self,dim_model,d_ff,num_head,num_layer,)
+    def __init__(self,dim_model,d_ff,num_head,num_layer=12):
+        super().__init__()
+        self.layers = nn.ModuleList([
+            DecoderBlock(dim_model,d_ff,num_head,dropout=0.1)
+            
+            for _ in range (num_layer)
+        ])
+
+        self.linear = nn.Sequential(
+            nn.Linear(in_features=dim_model,out_features=d_ff),
+            nn.ReLU(),
+            nn.Linear(d_ff,dim_model))
+
+        
+    def forward(self,x,valid_mask,causal_mask):
+
+        x = self.layers(x,valid_mask)
+        x = self.linear(x)
+
+
+        return x
 
 
 
