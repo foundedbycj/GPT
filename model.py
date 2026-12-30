@@ -1,3 +1,4 @@
+from text_normaliser import PositionalEncoding
 from torch import dropout
 from numpy import diag
 import torch
@@ -131,8 +132,11 @@ class Decoder(nn.Module):
             nn.ReLU(),
             nn.Linear(d_ff,dim_model))
 
+        self.positonal_encoding = PositionalEncoding(dim_model=dim_model)
+
         
     def forward(self,x,valid_mask,causal_mask):
+        x = self.positonal_encoding(x)
 
         x = self.layers(x,valid_mask)
         x = self.linear(x)
